@@ -1,0 +1,52 @@
+From: MicroDeck
+Subject: drm/sun4i: mixer: turn off the layers of planes disabled while the CRTC was off
+
+drm_atomic_helper_commit_tail_rpm() calls a plane's atomic_update only while its CRTC is active. When a
+plane is disabled in a commit whose old CRTC state was inactive (gamescope exiting, then the console or
+the next gamescope enabling the CRTC with another plane), its layer keeps its enable bit and the old
+buffer address. The blender does not route it, but the channel keeps fetching that buffer after it is
+freed: a steady IOMMU page-fault storm (about 150 a second) on the RG40XX-H until the next modeset.
+
+The mixer's commit already walks every plane of the CRTC on each flush; it now also clears the layer
+of every plane that is not enabled.
+
+diff --git a/drivers/gpu/drm/sun4i/sun8i_mixer.c b/drivers/gpu/drm/sun4i/sun8i_mixer.c
+index dfd6fa2..aa9984b 100644
+--- a/drivers/gpu/drm/sun4i/sun8i_mixer.c
++++ b/drivers/gpu/drm/sun4i/sun8i_mixer.c
+@@ -254,6 +254,23 @@ int sun8i_mixer_drm_format_to_hw(u32 format, u32 *hw_format)
+ 	return -EINVAL;
+ }
+ 
++/*
++ * drm_atomic_helper_commit_tail_rpm() updates planes only on active CRTCs, so a
++ * plane disabled while its CRTC was off keeps its layer enabled in hardware.
++ * Once the CRTC runs again, that layer fetches the freed buffer.
++ */
++static void sun8i_mixer_layer_off(struct sun8i_layer *layer)
++{
++	u32 ch_base = sun8i_channel_base(layer);
++
++	if (layer->type == SUN8I_LAYER_TYPE_VI)
++		regmap_write(layer->regs,
++			     SUN8I_MIXER_CHAN_VI_LAYER_ATTR(ch_base, layer->overlay), 0);
++	else
++		regmap_write(layer->regs,
++			     SUN8I_MIXER_CHAN_UI_LAYER_ATTR(ch_base, layer->overlay), 0);
++}
++
+ static void sun8i_mixer_commit(struct sunxi_engine *engine,
+ 			       struct drm_crtc *crtc,
+ 			       struct drm_atomic_commit *state)
+@@ -289,8 +306,10 @@ static void sun8i_mixer_commit(struct sunxi_engine *engine,
+ 				 plane->base.id, layer->index, layer->overlay,
+ 				 enable, zpos, x, y, w, h);
+ 
+-		if (!enable)
++		if (!enable) {
++			sun8i_mixer_layer_off(layer);
+ 			continue;
++		}
+ 
+ 		/* Route layer to pipe based on zpos */
+ 		route |= layer->index << SUN8I_MIXER_BLEND_ROUTE_PIPE_SHIFT(zpos);
