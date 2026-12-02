@@ -4,7 +4,7 @@ name: mangohud
 on:
   push:
     branches: [gamescope-panvk]
-    paths: ['.github/workflows/mangohud.yml']
+    paths: ['.github/workflows/mangohud.yml', 'rootfs/patches/mangohud/**']
   workflow_dispatch:
   workflow_call:
 env:
@@ -20,7 +20,7 @@ jobs:
         id: out
         with:
           path: out/mangohud
-          key: mangohud-${{ env.MANGOHUD_TAG }}-${{ hashFiles('.github/workflows/mangohud.yml') }}
+          key: mangohud-${{ env.MANGOHUD_TAG }}-${{ hashFiles('.github/workflows/mangohud.yml', 'rootfs/patches/mangohud/*.patch') }}
       - if: steps.out.outputs.cache-hit != 'true'
         name: Build
         run: |
@@ -29,6 +29,8 @@ jobs:
             python3-mako glslang-tools libx11-dev libxkbcommon-dev libwayland-dev wayland-protocols libglfw3-dev libgl-dev \
             libdbus-1-dev libxrandr-dev nlohmann-json3-dev libvulkan-dev
           git clone -q --depth 1 --branch "$MANGOHUD_TAG" https://github.com/flightlessmango/MangoHud mh
+          # upstream fixes after the tag (rootfs/patches/mangohud): mangoapp rendered on every loop iteration once one frame arrived
+          for p in rootfs/patches/mangohud/*.patch; do patch -d mh -Np1 -i "$GITHUB_WORKSPACE/$p"; done
           meson setup mh/build mh --prefix=/opt/mangohud --buildtype=release -Dmangoapp=true -Dmangohudctl=false \
             -Dwith_nvml=disabled -Dwith_xnvctrl=disabled -Dinclude_doc=false -Dtests=disabled
           ninja -C mh/build src/mangoapp
