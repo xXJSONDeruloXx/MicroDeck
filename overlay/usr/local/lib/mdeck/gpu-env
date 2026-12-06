@@ -1,0 +1,27 @@
+#!/bin/sh
+# Select the Vulkan ICD for the graphics stack available on this image.
+# MDECK_VULKAN_ICD may name an absolute ICD JSON path to override detection.
+# The returned variables are intended to be used by Steam-session scripts.
+
+mdeck_gpu_env() {
+  if [ -n "${MDECK_VULKAN_ICD:-}" ] && [ -f "$MDECK_VULKAN_ICD" ]; then
+    :
+  elif [ -f /usr/share/vulkan/icd.d/panfrost_icd.json ]; then
+    MDECK_VULKAN_ICD=/usr/share/vulkan/icd.d/panfrost_icd.json
+  elif [ -f /usr/share/vulkan/icd.d/broadcom_icd.json ]; then
+    MDECK_VULKAN_ICD=/usr/share/vulkan/icd.d/broadcom_icd.json
+  elif [ -f /usr/share/vulkan/icd.d/v3dv_icd.json ]; then
+    MDECK_VULKAN_ICD=/usr/share/vulkan/icd.d/v3dv_icd.json
+  else
+    MDECK_VULKAN_ICD=
+  fi
+
+  case "$MDECK_VULKAN_ICD" in
+    */panfrost_icd.json) MDECK_GPU_DRIVER=panfrost ;;
+    */broadcom_icd.json|*/v3dv_icd.json) MDECK_GPU_DRIVER=broadcom ;;
+    *) MDECK_GPU_DRIVER=unknown ;;
+  esac
+  export MDECK_GPU_DRIVER MDECK_VULKAN_ICD
+}
+
+mdeck_gpu_env

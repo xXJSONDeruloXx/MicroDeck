@@ -3,10 +3,11 @@
 # (ChimeraOS gamescope-session-plus and its Steam session): two Xwayland servers, Steam on the first and games on the second
 # (gamescope then sets STEAM_MULTIPLE_XWAYLANDS and STEAM_GAME_DISPLAY_0). Steam's overlays (Quick Access, the menus) take focus on
 # its own server, so a game never sees a focus loss, which Wine answers by minimizing a fullscreen window.
-# gamescope opens the display through the logind session steam-session.service starts. PanVK on the Mali-G31 (Bifrost v7) needs
-# Mesa's PAN_I_WANT_A_BROKEN_VULKAN_DRIVER; the client script drops it for Steam.
+# gamescope opens the display through the logind session steam-session.service starts. PanVK needs its opt-in Mesa switch;
+# Broadcom's V3DV/Vulkan driver does not.
 # gamescope turns a sideways-mounted panel (RG28XX) from the connector's "panel orientation" itself; PANEL_ROTATE overrides it.
 . /etc/steam-session.conf
+. /usr/local/lib/mdeck/gpu-env
 export XDG_RUNTIME_DIR=/run/user/$(id -u)
 # from gamescope-session-plus and its Steam session
 export SDL_VIDEO_MINIMIZE_ON_FOCUS_LOSS=0
@@ -21,6 +22,8 @@ case ${PANEL_ROTATE:-} in
 esac
 # Two glibc malloc arenas instead of one per thread: about 6 MB less for gamescope (and 3 MB for mangoapp, which the client
 # script starts with the same); the client script clears it for Steam and games.
-exec env MALLOC_ARENA_MAX=2 PAN_I_WANT_A_BROKEN_VULKAN_DRIVER=1 VK_DRIVER_FILES=/usr/share/vulkan/icd.d/panfrost_icd.json \
+gpu_env="VK_DRIVER_FILES=$MDECK_VULKAN_ICD"
+[ "$MDECK_GPU_DRIVER" = panfrost ] && gpu_env="$gpu_env PAN_I_WANT_A_BROKEN_VULKAN_DRIVER=1"
+exec env MALLOC_ARENA_MAX=2 $gpu_env \
   gamescope --backend drm --steam --xwayland-count 2 --hide-cursor-delay 3000 --fade-out-duration 200 "$@" \
   -- /usr/local/bin/steam-session-gamescope-client

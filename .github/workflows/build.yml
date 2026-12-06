@@ -161,9 +161,35 @@ jobs:
             out/microdeck-rk3566.img.xz
             out/microdeck-rk3566.img.xz.sha256
 
+  image-rpi:
+    needs: rootfs
+    strategy:
+      fail-fast: false
+      matrix:
+        board: [pi4, pi5]
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: {name: rootfs, path: .}
+      - name: Image build dependencies
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq dosfstools mtools fdisk e2fsprogs
+      - name: Fetch pinned Raspberry Pi firmware, kernel and DTB
+        run: RPI_BOARD=${{ matrix.board }} RPI_FIRMWARE_REF=d38af811ee125d19492fc0666a29477619b2bc07 tools/fetch-rpi.sh
+      - name: Assemble Raspberry Pi image
+        run: RPI_BOARD=${{ matrix.board }} tools/build-image-rpi.sh
+      - run: xz -T0 -6 out/microdeck-${{ matrix.board }}.img && (cd out && sha256sum microdeck-${{ matrix.board }}.img.xz | tee microdeck-${{ matrix.board }}.img.xz.sha256)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: image-rpi-${{ matrix.board }}
+          compression-level: 0
+          path: |
+            out/microdeck-${{ matrix.board }}.img.xz
+            out/microdeck-${{ matrix.board }}.img.xz.sha256
+
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [uboot, image-h700, image-rk3566]
+    needs: [uboot, image-h700, image-rk3566, image-rpi]
     runs-on: ubuntu-24.04
     permissions:
       contents: write

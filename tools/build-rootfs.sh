@@ -22,7 +22,7 @@ snapshot=${SNAPSHOT_IMAGE:-$owner/microdeck-alarm-snapshot:$SNAPSHOT}
 crlf=$(find overlay rootfs debug -type f -exec grep -lU "$(printf '\r')" {} + 2>/dev/null || true)
 [ -z "$crlf" ] || { echo "CRLF line endings in: $crlf"; exit 1; }
 mkdir -p out cache/alarm-pkgs
-for p in gamescope inputplumber mesa vulkan-panfrost mangohud adbd gtk2; do
+for p in gamescope inputplumber mesa vulkan-panfrost vulkan-broadcom mangohud adbd gtk2; do
   ls cache/alarm-pkgs/$p-[0-9]*.pkg.tar.* >/dev/null 2>&1 || { echo "cache/alarm-pkgs has no $p package: tools/fetch-alarm-pkgs.sh"; exit 1; }
 done
 

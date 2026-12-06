@@ -2,6 +2,7 @@
 # Runs as the steam user with DISPLAY set. Settings come from /etc/steam-session.conf.
 # patch-webhelper.py (a child process) reads it
 . /etc/steam-session.conf
+. /usr/local/lib/mdeck/gpu-env
 export WEBHELPER_EXTRA_ARGS
 # GAME_ENV="A=1 B=2": environment for Steam and so for every game and tool it starts (for example FEX_* settings)
 for kv in $GAME_ENV; do export "$kv"; done
@@ -32,7 +33,7 @@ fi
 /usr/local/bin/mdeck-patch-proton >>"$log" 2>&1 || true
 # GPU Direct3D: a DXVK-Sarek build that runs on the system Mesa's PanVK (Vulkan on the Mali), for the D3D10/11 games that WineD3D cannot do. Installed
 # once (and again when the pack or the Proton tool changes); without it those games run DXVK on llvmpipe, which is slow. GPU_D3D=0 turns it off.
-if [ "${GPU_D3D:-1}" = 1 ] && [ -f "$root/compatibilitytools.d/$(. /usr/local/share/mdeck/proton-armv8.conf; echo "$PROTON_NAME")/proton" ]; then
+if [ "${GPU_D3D:-1}" = 1 ] && [ "$MDECK_GPU_DRIVER" = panfrost ] && [ -f "$root/compatibilitytools.d/$(. /usr/local/share/mdeck/proton-armv8.conf; echo "$PROTON_NAME")/proton" ]; then
   if /usr/local/bin/mdeck-install-gpu-d3d --check; then
     /usr/local/bin/mdeck-install-gpu-d3d >>"$log" 2>&1 || true
   else
@@ -42,7 +43,7 @@ if [ "${GPU_D3D:-1}" = 1 ] && [ -f "$root/compatibilitytools.d/$(. /usr/local/sh
   fi
   if /usr/local/bin/mdeck-install-gpu-d3d --check; then
     # Only DXVK uses these (WineD3D, the default, needs no Vulkan); pressure-vessel brings the host's PanVK into the game's container
-    export PROTON_DXVK_SAREK=1 PAN_I_WANT_A_BROKEN_VULKAN_DRIVER=1 VK_DRIVER_FILES=/usr/share/vulkan/icd.d/panfrost_icd.json
+    export PROTON_DXVK_SAREK=1 VK_DRIVER_FILES="$MDECK_VULKAN_ICD" PAN_I_WANT_A_BROKEN_VULKAN_DRIVER=1
     # DXVK on the GPU beats WineD3D for Direct3D 9 too (Geometry Wars: about 33 against 6 FPS), so it becomes the default
     export PROTON_USE_WINED3D=${PROTON_USE_WINED3D:-0}
   fi

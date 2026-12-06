@@ -1,12 +1,13 @@
 #!/bin/sh
 # Run by steam-session.service as the steam user: gamescope on the display with Steam inside it (steam-session-gamescope), or
 # with SESSION=xorg in /etc/steam-session.conf the Xorg session (steam-session-x through startx). Desktop mode and a system
-# without gamescope or Mesa's PanVK always use Xorg.
+# without gamescope or a Vulkan ICD always use Xorg.
 #   steam-session-start --which   prints the session a start would pick (gamescope or xorg)
 which_session() {
   . /etc/steam-session.conf
+  . /usr/local/lib/mdeck/gpu-env
   if [ "${SESSION:-gamescope}" = gamescope ] && [ -x /usr/bin/gamescope ] \
-     && [ -f /usr/share/vulkan/icd.d/panfrost_icd.json ] \
+     && [ -n "$MDECK_VULKAN_ICD" ] \
      && [ "$(cat "$HOME/.config/mdeck/session" 2>/dev/null)" != desktop ]; then
     echo gamescope
   else

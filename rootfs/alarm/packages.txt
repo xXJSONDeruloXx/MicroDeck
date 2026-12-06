@@ -58,6 +58,7 @@ rtkit
 # display, input and audio
 mesa
 vulkan-panfrost
+vulkan-broadcom
 vulkan-icd-loader
 vulkan-tools
 mesa-utils
